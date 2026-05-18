@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic-Tac-Toe — 黑板上的對決</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600;700&family=Kalam:wght@300;400;700&family=Gloria+Hallelujah&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --chalk-white: #f4f1e8;
+    --chalk-off: #d8d3c3;
+    --chalk-dust: rgba(244, 241, 232, 0.15);
+    --chalk-pink: #f4a8a8;
+    --chalk-blue: #a8c8e8;
+    --chalk-yellow: #e8d888;
+    --board-green: #2d3e2e;
+    --board-dark: #1f2a20;
+    --frame-wood: #6b4423;
+    --frame-wood-dark: #4a2f18;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: #1a1a1a;
+    min-height: 100vh;
+  }
+
+  body {
+    font-family: 'Kalam', 'Caveat', cursive;
+    color: var(--chalk-white);
+    padding: 24px 16px 60px;
+    /* 黑板背景：深綠 + 粉筆灰塵紋理 + 暗角 */
+    background-color: var(--board-green);
+    background-image:
+      radial-gradient(ellipse at top left, rgba(255,255,255,0.08), transparent 50%),
+      radial-gradient(ellipse at bottom right, rgba(0,0,0,0.3), transparent 50%),
+      radial-gradient(circle at 20% 30%, rgba(244,241,232,0.04) 0%, transparent 8%),
+      radial-gradient(circle at 70% 60%, rgba(244,241,232,0.03) 0%, transparent 10%),
+      radial-gradient(circle at 40% 80%, rgba(244,241,232,0.04) 0%, transparent 6%),
+      radial-gradient(circle at 85% 15%, rgba(244,241,232,0.03) 0%, transparent 8%);
+    background-attachment: fixed;
+  }
+
+  /* 全局粉筆灰塵紋理 */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='5'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.15 0'/></filter><rect width='200' height='200' filter='url(%23n)' opacity='0.4'/></svg>");
+    opacity: 0.5;
+    mix-blend-mode: overlay;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 580px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ─── 木框裝飾 ─── */
+  .board-frame {
+    position: relative;
+    padding: 20px;
+    border: 8px solid var(--frame-wood);
+    border-radius: 4px;
+    box-shadow:
+      0 0 0 2px var(--frame-wood-dark),
+      inset 0 0 30px rgba(0,0,0,0.4),
+      0 12px 40px rgba(0,0,0,0.5);
+    background:
+      linear-gradient(135deg, rgba(0,0,0,0.2) 0%, transparent 50%, rgba(0,0,0,0.3) 100%),
+      var(--board-green);
+  }
+
+  /* ─── 標題 ─── */
+  header {
+    text-align: center;
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+    border-bottom: 2px dashed var(--chalk-off);
+    border-bottom-style: dotted;
+    position: relative;
+  }
+
+  .title-main {
+    font-family: 'Gloria Hallelujah', cursive;
+    font-size: clamp(34px, 7vw, 48px);
+    color: var(--chalk-white);
+    line-height: 1.1;
+    margin-bottom: 4px;
+    text-shadow:
+      1px 1px 0 rgba(0,0,0,0.3),
+      0 0 12px rgba(244,241,232,0.15);
+    transform: rotate(-1.5deg);
+    display: inline-block;
+    letter-spacing: 0.02em;
+  }
+
+  .title-sub {
+    font-family: 'Caveat', cursive;
+    font-size: 18px;
+    color: var(--chalk-pink);
+    transform: rotate(1deg);
+    display: inline-block;
+    margin-top: 4px;
+  }
+
+  /* 黑板邊角粉筆塗鴉 */
+  .doodle {
+    position: absolute;
+    font-family: 'Caveat', cursive;
+    color: var(--chalk-off);
+    opacity: 0.5;
+    font-size: 20px;
+    pointer-events: none;
+  }
+  .doodle-1 { top: -8px; right: 8px; transform: rotate(8deg); color: var(--chalk-yellow); }
+  .doodle-2 { bottom: -2px; left: 10px; transform: rotate(-5deg); }
+
+  /* ─── 控制面板 ─── */
+  .control-panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .panel-section {
+    text-align: center;
+  }
+
+  .panel-label {
+    font-family: 'Caveat', cursive;
+    font-size: 16px;
+    color: var(--chalk-off);
+    margin-bottom: 4px;
+    letter-spacing: 0.05em;
+  }
+
+  .panel-buttons {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+  }
+
+  .chalk-btn {
+    font-family: 'Kalam', cursive;
+    font-weight: 700;
+    font-size: 14px;
+    padding: 6px 14px;
+    background: transparent;
+    border: 2px solid var(--chalk-off);
+    color: var(--chalk-off);
+    cursor: pointer;
+    transition: all 0.15s;
+    border-radius: 18px;
+    /* 手繪邊框感 */
+    border-style: dashed;
+  }
+
+  .chalk-btn:hover {
+    background: rgba(244, 241, 232, 0.1);
+    color: var(--chalk-white);
+    border-color: var(--chalk-white);
+  }
+
+  .chalk-btn.active {
+    background: var(--chalk-white);
+    color: var(--board-green);
+    border-color: var(--chalk-white);
+    border-style: solid;
+    transform: rotate(-1deg);
+  }
+
+  /* ─── 狀態提示 ─── */
+  .status-row {
+    text-align: center;
+    margin-bottom: 18px;
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .status-text {
+    font-family: 'Gloria Hallelujah', cursive;
+    font-size: 24px;
+    color: var(--chalk-white);
+    transform: rotate(-0.5deg);
+    display: inline-block;
+    line-height: 1.2;
+  }
+
+  .status-text.win { color: var(--chalk-yellow); font-size: 28px; }
+  .status-text.lose { color: var(--chalk-pink); font-size: 28px; }
+  .status-text.draw { color: var(--chalk-blue); font-size: 26px; }
+
+  .status-sub {
+    font-family: 'Caveat', cursive;
+    font-size: 16px;
+    color: var(--chalk-off);
+    margin-top: 2px;
+    display: block;
+  }
+
+  /* ─── 棋盤 ─── */
+  .board-wrap {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 18px;
+  }
+
+  .board {
+    position: relative;
+    width: min(360px, 86vw);
+    aspect-ratio: 1;
+  }
+
+  .board-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .grid {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: 1fr 1fr 1fr;
+    z-index: 2;
+  }
+
+  .cell {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+    padding: 0;
+  }
+
+  .cell:hover:not(:disabled):not(.filled) {
+    background: rgba(244, 241, 232, 0.05);
+  }
+
+  .cell:disabled {
+    cursor: default;
+  }
+
+  .cell-mark {
+    width: 80%;
+    height: 80%;
+  }
+
+  /* X / O 動畫 */
+  @keyframes drawIn {
+    from { stroke-dashoffset: var(--length); }
+    to { stroke-dashoffset: 0; }
+  }
+
+  .mark-path {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: var(--length);
+    stroke-dashoffset: var(--length);
+    animation: drawIn 0.4s ease-out forwards;
+  }
+
+  .mark-x { stroke: var(--chalk-pink); }
+  .mark-o { stroke: var(--chalk-blue); }
+
+  /* 獲勝線動畫 */
+  @keyframes drawWin {
+    from { stroke-dashoffset: 1000; }
+    to { stroke-dashoffset: 0; }
+  }
+
+  .win-line {
+    fill: none;
+    stroke: var(--chalk-yellow);
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-dasharray: 1000;
+    stroke-dashoffset: 1000;
+    animation: drawWin 0.6s ease-out forwards;
+    opacity: 0.85;
+  }
+
+  /* ─── 計分板 ─── */
+  .scoreboard {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    text-align: center;
+    padding: 14px 8px;
+    border-top: 2px dashed var(--chalk-off);
+    border-bottom: 2px dashed var(--chalk-off);
+    border-top-style: dotted;
+    border-bottom-style: dotted;
+    margin-bottom: 16px;
+  }
+
+  .score-cell { padding: 4px; }
+  .score-cell + .score-cell { border-left: 1px dashed var(--chalk-off); }
+
+  .score-label {
+    font-family: 'Caveat', cursive;
+    font-size: 16px;
+    color: var(--chalk-off);
+    margin-bottom: 4px;
+  }
+
+  .score-num {
+    font-family: 'Gloria Hallelujah', cursive;
+    font-size: 28px;
+    line-height: 1;
+  }
+
+  .score-num.wins { color: var(--chalk-yellow); }
+  .score-num.losses { color: var(--chalk-pink); }
+  .score-num.draws { color: var(--chalk-blue); }
+
+  /* ─── 動作按鈕 ─── */
+  .actions {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .action-btn {
+    font-family: 'Kalam', cursive;
+    font-weight: 700;
+    font-size: 16px;
+    padding: 10px 22px;
+    background: transparent;
+    border: 2px dashed var(--chalk-white);
+    color: var(--chalk-white);
+    cursor: pointer;
+    transition: all 0.2s;
+    border-radius: 24px;
+    letter-spacing: 0.05em;
+    transform: rotate(-0.5deg);
+  }
+
+  .action-btn:hover {
+    background: var(--chalk-white);
+    color: var(--board-green);
+    transform: rotate(0.5deg) scale(1.03);
+  }
+
+  .action-btn.secondary {
+    border-color: var(--chalk-off);
+    color: var(--chalk-off);
+    font-size: 14px;
+    padding: 8px 16px;
+  }
+
+  .action-btn.secondary:hover {
+    background: var(--chalk-off);
+    color: var(--board-green);
+  }
+
+  /* ─── 對話泡泡 ─── */
+  .ai-bubble {
+    background: rgba(244, 241, 232, 0.08);
+    border: 2px dashed var(--chalk-blue);
+    border-radius: 18px;
+    padding: 10px 16px;
+    margin-top: 12px;
+    text-align: center;
+    transform: rotate(-0.8deg);
+    font-family: 'Caveat', cursive;
+    font-size: 17px;
+    color: var(--chalk-blue);
+    animation: bubbleIn 0.3s ease;
+  }
+
+  @keyframes bubbleIn {
+    from { opacity: 0; transform: rotate(-3deg) scale(0.9); }
+    to { opacity: 1; transform: rotate(-0.8deg) scale(1); }
+  }
+
+  /* ─── 響應式 ─── */
+  @media (max-width: 480px) {
+    .board-frame { padding: 14px; }
+    .title-main { font-size: 32px; }
+    .control-panel { gap: 8px; }
+    .panel-label { font-size: 14px; }
+    .chalk-btn { padding: 5px 10px; font-size: 13px; }
+    .score-num { font-size: 22px; }
+  }
+
+  .credit {
+    text-align: center;
+    font-family: 'Caveat', cursive;
+    color: var(--chalk-off);
+    opacity: 0.6;
+    font-size: 14px;
+    margin-top: 20px;
+    position: relative;
+    z-index: 1;
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="board-frame">
+      <header>
+        <span class="doodle doodle-1">★</span>
+        <span class="doodle doodle-2">~ ~</span>
+        <h1 class="title-main">Tic-Tac-Toe</h1>
+        <div class="title-sub">— 黑板上的對決 —</div>
+      </header>
+
+      <!-- 控制：誰先手 + 難度 -->
+      <div class="control-panel">
+        <div class="panel-section">
+          <div class="panel-label">先手 / who goes first?</div>
+          <div class="panel-buttons" id="first-buttons">
+            <button class="chalk-btn active" data-first="player">我</button>
+            <button class="chalk-btn" data-first="ai">電腦</button>
+            <button class="chalk-btn" data-first="random">隨機</button>
+          </div>
+        </div>
+        <div class="panel-section">
+          <div class="panel-label">難度 / difficulty</div>
+          <div class="panel-buttons" id="diff-buttons">
+            <button class="chalk-btn" data-diff="easy">簡單</button>
+            <button class="chalk-btn" data-diff="medium">中等</button>
+            <button class="chalk-btn active" data-diff="hard">完美</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 狀態 -->
+      <div class="status-row" id="status">
+        <span class="status-text">輪到你下！<span class="status-sub">— 你是 X，電腦是 O —</span></span>
+      </div>
+
+      <!-- 棋盤 -->
+      <div class="board-wrap">
+        <div class="board">
+          <!-- 棋盤線 SVG（手繪感）-->
+          <svg class="board-svg" id="grid-svg" viewBox="0 0 300 300" preserveAspectRatio="none"></svg>
+          <!-- 格子 -->
+          <div class="grid" id="grid"></div>
+          <!-- 獲勝線 SVG -->
+          <svg class="board-svg" id="win-svg" viewBox="0 0 300 300" preserveAspectRatio="none" style="z-index:3"></svg>
+        </div>
+      </div>
+
+      <!-- 計分 -->
+      <div class="scoreboard">
+        <div class="score-cell">
+          <div class="score-label">你贏</div>
+          <div class="score-num wins" id="score-wins">0</div>
+        </div>
+        <div class="score-cell">
+          <div class="score-label">平手</div>
+          <div class="score-num draws" id="score-draws">0</div>
+        </div>
+        <div class="score-cell">
+          <div class="score-label">電腦贏</div>
+          <div class="score-num losses" id="score-losses">0</div>
+        </div>
+      </div>
+
+      <!-- 動作按鈕 -->
+      <div class="actions">
+        <button class="action-btn" onclick="newGame()">下一局</button>
+        <button class="action-btn secondary" onclick="resetScores()">重置計分</button>
+      </div>
+    </div>
+
+    <div class="credit">~ 用粉筆繪製 ~</div>
+  </div>
+
+<script>
+  // ─────────────────────────────────────
+  //  遊戲狀態
+  // ─────────────────────────────────────
+  const PLAYER = 'X';
+  const AI = 'O';
+  const EMPTY = '';
+
+  let board = Array(9).fill(EMPTY);
+  let isPlayerTurn = true;
+  let gameOver = false;
+  let firstPlayer = 'player';     // player / ai / random
+  let difficulty = 'hard';         // easy / medium / hard
+  let lastLoser = null;            // 連續對局時，輸的人下一局先
+
+  const STORAGE_KEY = 'tictactoe_v1';
+  let scores = { wins: 0, losses: 0, draws: 0 };
+
+  // ─── 載入 / 儲存 ───
+  function loadScores() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) scores = JSON.parse(raw);
+    } catch (e) {}
+    updateScoreboard();
+  }
+
+  function saveScores() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
+  }
+
+  function updateScoreboard() {
+    document.getElementById('score-wins').textContent = scores.wins || 0;
+    document.getElementById('score-draws').textContent = scores.draws || 0;
+    document.getElementById('score-losses').textContent = scores.losses || 0;
+  }
+
+  // ─────────────────────────────────────
+  //  繪製棋盤線（手繪感）
+  // ─────────────────────────────────────
+  function drawGridLines() {
+    const svg = document.getElementById('grid-svg');
+    // 兩條直線、兩條橫線，加上一點抖動讓它看起來像手繪
+    // 用 path 並加入小幅度的曲線控制點
+    const wobble = () => (Math.random() - 0.5) * 6;
+    function wavyLine(x1, y1, x2, y2) {
+      // 取幾個中間點，加抖動
+      const steps = 6;
+      let d = `M ${x1 + wobble()} ${y1 + wobble()}`;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const x = x1 + (x2 - x1) * t + wobble();
+        const y = y1 + (y2 - y1) * t + wobble();
+        d += ` L ${x} ${y}`;
+      }
+      return d;
+    }
+
+    svg.innerHTML = `
+      <path d="${wavyLine(100, 10, 100, 290)}" stroke="#f4f1e8" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.85"/>
+      <path d="${wavyLine(200, 10, 200, 290)}" stroke="#f4f1e8" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.85"/>
+      <path d="${wavyLine(10, 100, 290, 100)}" stroke="#f4f1e8" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.85"/>
+      <path d="${wavyLine(10, 200, 290, 200)}" stroke="#f4f1e8" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.85"/>
+    `;
+  }
+
+  // ─────────────────────────────────────
+  //  繪製 X / O（手繪粉筆風）
+  // ─────────────────────────────────────
+  function makeMarkSvg(mark) {
+    const wobble = (amt = 3) => (Math.random() - 0.5) * amt * 2;
+    if (mark === 'X') {
+      // 兩條斜線，起終點略偏移
+      const p1 = `M ${15 + wobble()} ${15 + wobble()} Q ${50 + wobble(5)} ${50 + wobble(5)} ${85 + wobble()} ${85 + wobble()}`;
+      const p2 = `M ${85 + wobble()} ${15 + wobble()} Q ${50 + wobble(5)} ${50 + wobble(5)} ${15 + wobble()} ${85 + wobble()}`;
+      const len = 110;
+      return `
+        <svg class="cell-mark" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <path d="${p1}" class="mark-path mark-x" style="--length:${len}"/>
+          <path d="${p2}" class="mark-path mark-x" style="--length:${len}; animation-delay:0.15s"/>
+        </svg>`;
+    } else {
+      // O：用三段貝茲曲線拼成「不太圓」的圓
+      const cx = 50, cy = 50, r = 35;
+      // 取 8 個點然後串成 path，每個點加抖動
+      const points = [];
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        points.push({
+          x: cx + Math.cos(angle) * r + wobble(2.5),
+          y: cy + Math.sin(angle) * r + wobble(2.5)
+        });
+      }
+      let d = `M ${points[0].x} ${points[0].y}`;
+      for (let i = 1; i <= points.length; i++) {
+        const p = points[i % points.length];
+        d += ` L ${p.x} ${p.y}`;
+      }
+      d += ' Z';
+      const len = 220;
+      return `
+        <svg class="cell-mark" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <path d="${d}" class="mark-path mark-o" style="--length:${len}"/>
+        </svg>`;
+    }
+  }
+
+  // ─────────────────────────────────────
+  //  建立格子
+  // ─────────────────────────────────────
+  function buildGrid() {
+    const grid = document.getElementById('grid');
+    grid.innerHTML = '';
+    for (let i = 0; i < 9; i++) {
+      const btn = document.createElement('button');
+      btn.className = 'cell';
+      btn.dataset.index = i;
+      btn.onclick = () => playerMove(i);
+      grid.appendChild(btn);
+    }
+  }
+
+  function renderBoard() {
+    for (let i = 0; i < 9; i++) {
+      const cell = document.querySelector(`[data-index="${i}"]`);
+      if (board[i] && !cell.querySelector('.cell-mark')) {
+        cell.innerHTML = makeMarkSvg(board[i]);
+        cell.classList.add('filled');
+      }
+      cell.disabled = !!board[i] || gameOver || !isPlayerTurn;
+    }
+  }
+
+  // ─────────────────────────────────────
+  //  玩家走棋
+  // ─────────────────────────────────────
+  function playerMove(idx) {
+    if (gameOver || !isPlayerTurn || board[idx]) return;
+    board[idx] = PLAYER;
+    isPlayerTurn = false;
+    renderBoard();
+
+    const result = checkGameEnd();
+    if (result) {
+      endGame(result);
+      return;
+    }
+
+    updateStatus(false);
+    // AI 思考一下再下
+    setTimeout(() => aiMove(), 450);
+  }
+
+  // ─────────────────────────────────────
+  //  AI 走棋（依難度）
+  // ─────────────────────────────────────
+  function aiMove() {
+    if (gameOver) return;
+    let move;
+    if (difficulty === 'easy') {
+      move = randomMove();
+    } else if (difficulty === 'medium') {
+      // 70% 完美、30% 隨機 —— 會犯錯的 AI
+      move = Math.random() < 0.7 ? bestMove() : randomMove();
+    } else {
+      move = bestMove();
+    }
+
+    board[move] = AI;
+    isPlayerTurn = true;
+    renderBoard();
+
+    const result = checkGameEnd();
+    if (result) {
+      endGame(result);
+      return;
+    }
+    updateStatus(true);
+  }
+
+  function randomMove() {
+    const empty = board.map((v, i) => v ? -1 : i).filter(i => i >= 0);
+    return empty[Math.floor(Math.random() * empty.length)];
+  }
+
+  // ─────────────────────────────────────
+  //  Minimax 演算法（完美 AI）
+  //  從 AI 的角度看：AI 想 maximize、玩家想 minimize
+  //  AI 贏 = +10、玩家贏 = -10、平手 = 0
+  //  愈快贏分數愈高（減去深度）、愈晚輸分數愈高（加上深度）
+  // ─────────────────────────────────────
+  function bestMove() {
+    let bestScore = -Infinity;
+    let candidates = []; // 收集所有「最高分」的走法
+    for (let i = 0; i < 9; i++) {
+      if (board[i] === EMPTY) {
+        board[i] = AI;
+        const score = minimax(board, 0, false, -Infinity, Infinity);
+        board[i] = EMPTY;
+        if (score > bestScore) {
+          bestScore = score;
+          candidates = [i]; // 找到更高分，重置清單
+        } else if (score === bestScore) {
+          candidates.push(i); // 同分，加入候選
+        }
+      }
+    }
+    // 從同分的候選中隨機選一個
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+
+  function minimax(b, depth, isMaximizing, alpha, beta) {
+    const winner = getWinner(b);
+    if (winner === AI) return 10 - depth;
+    if (winner === PLAYER) return depth - 10;
+    if (b.every(c => c !== EMPTY)) return 0; // 平手
+
+    if (isMaximizing) {
+      let best = -Infinity;
+      for (let i = 0; i < 9; i++) {
+        if (b[i] === EMPTY) {
+          b[i] = AI;
+          best = Math.max(best, minimax(b, depth + 1, false, alpha, beta));
+          b[i] = EMPTY;
+          alpha = Math.max(alpha, best);
+          if (beta <= alpha) break; // Alpha-Beta 剪枝
+        }
+      }
+      return best;
+    } else {
+      let best = Infinity;
+      for (let i = 0; i < 9; i++) {
+        if (b[i] === EMPTY) {
+          b[i] = PLAYER;
+          best = Math.min(best, minimax(b, depth + 1, true, alpha, beta));
+          b[i] = EMPTY;
+          beta = Math.min(beta, best);
+          if (beta <= alpha) break;
+        }
+      }
+      return best;
+    }
+  }
+
+  // ─────────────────────────────────────
+  //  勝負判定
+  // ─────────────────────────────────────
+  const WIN_LINES = [
+    [0,1,2], [3,4,5], [6,7,8],  // 橫
+    [0,3,6], [1,4,7], [2,5,8],  // 直
+    [0,4,8], [2,4,6]            // 斜
+  ];
+
+  function getWinner(b) {
+    for (const line of WIN_LINES) {
+      const [a, c, d] = line;
+      if (b[a] && b[a] === b[c] && b[a] === b[d]) return b[a];
+    }
+    return null;
+  }
+
+  function getWinningLine(b) {
+    for (const line of WIN_LINES) {
+      const [a, c, d] = line;
+      if (b[a] && b[a] === b[c] && b[a] === b[d]) return line;
+    }
+    return null;
+  }
+
+  function checkGameEnd() {
+    const winner = getWinner(board);
+    if (winner) return winner;
+    if (board.every(c => c !== EMPTY)) return 'draw';
+    return null;
+  }
+
+  // ─────────────────────────────────────
+  //  遊戲結束
+  // ─────────────────────────────────────
+  function endGame(result) {
+    gameOver = true;
+    // 禁用所有格子
+    document.querySelectorAll('.cell').forEach(c => c.disabled = true);
+
+    let statusHtml = '';
+    let bubble = '';
+    if (result === PLAYER) {
+      scores.wins++;
+      lastLoser = 'ai';
+      statusHtml = `<span class="status-text win">你贏了！🎉<span class="status-sub">— 太厲害了 —</span></span>`;
+      bubble = '怎、怎麼可能...';
+    } else if (result === AI) {
+      scores.losses++;
+      lastLoser = 'player';
+      statusHtml = `<span class="status-text lose">電腦贏了 😈<span class="status-sub">— ${difficulty === 'hard' ? '完美 AI 不會輸的' : '再來一局？'} —</span></span>`;
+      bubble = difficulty === 'hard' ? '哼，我的勝利。' : '我贏了！';
+    } else {
+      scores.draws++;
+      lastLoser = null;
+      statusHtml = `<span class="status-text draw">平手 🤝<span class="status-sub">— 不分高下 —</span></span>`;
+      bubble = '勢均力敵。';
+    }
+    saveScores();
+    updateScoreboard();
+
+    document.getElementById('status').innerHTML = statusHtml + `<div class="ai-bubble" style="margin-top:8px;">「${bubble}」</div>`;
+
+    // 畫獲勝線
+    const line = getWinningLine(board);
+    if (line) drawWinLine(line);
+  }
+
+  function drawWinLine(line) {
+    // 每格中心座標（300x300 viewBox，每格 100x100）
+    const centers = [
+      [50, 50], [150, 50], [250, 50],
+      [50, 150], [150, 150], [250, 150],
+      [50, 250], [150, 250], [250, 250]
+    ];
+    const start = centers[line[0]];
+    const end = centers[line[2]];
+    // 延伸出去一點
+    const dx = end[0] - start[0], dy = end[1] - start[1];
+    const len = Math.sqrt(dx*dx + dy*dy);
+    const ext = 30;
+    const sx = start[0] - (dx/len)*ext;
+    const sy = start[1] - (dy/len)*ext;
+    const ex = end[0] + (dx/len)*ext;
+    const ey = end[1] + (dy/len)*ext;
+
+    // 加抖動
+    const w = () => (Math.random() - 0.5) * 4;
+    const svg = document.getElementById('win-svg');
+    svg.innerHTML = `
+      <path d="M ${sx + w()} ${sy + w()} Q ${(sx+ex)/2 + w()*2} ${(sy+ey)/2 + w()*2} ${ex + w()} ${ey + w()}"
+        class="win-line"/>
+    `;
+  }
+
+  // ─────────────────────────────────────
+  //  狀態文字
+  // ─────────────────────────────────────
+  function updateStatus(playerTurn) {
+    const el = document.getElementById('status');
+    if (playerTurn) {
+      el.innerHTML = `<span class="status-text">輪到你 ✎<span class="status-sub">— 你是 X —</span></span>`;
+    } else {
+      el.innerHTML = `<span class="status-text">電腦思考中...<span class="status-sub">— ${difficulty === 'hard' ? '完美 AI' : difficulty === 'medium' ? '中等' : '簡單'} —</span></span>`;
+    }
+  }
+
+  // ─────────────────────────────────────
+  //  新一局
+  // ─────────────────────────────────────
+  function newGame() {
+    board = Array(9).fill(EMPTY);
+    gameOver = false;
+    document.getElementById('win-svg').innerHTML = '';
+    document.querySelectorAll('.cell').forEach(c => {
+      c.classList.remove('filled');
+      c.innerHTML = '';
+      c.disabled = false;
+    });
+    drawGridLines(); // 重新抖動
+
+    // 決定誰先：第一局看設定，之後輸的人先
+    let firstIsAi;
+    if (lastLoser === 'player') {
+      firstIsAi = false; // 玩家輸了，下一局玩家先
+    } else if (lastLoser === 'ai') {
+      firstIsAi = true;
+    } else {
+      // 設定決定
+      if (firstPlayer === 'player') firstIsAi = false;
+      else if (firstPlayer === 'ai') firstIsAi = true;
+      else firstIsAi = Math.random() < 0.5;
+    }
+
+    isPlayerTurn = !firstIsAi;
+    if (firstIsAi) {
+      updateStatus(false);
+      setTimeout(() => aiMove(), 600);
+    } else {
+      updateStatus(true);
+    }
+  }
+
+  function resetScores() {
+    if (!confirm('要清空所有計分嗎？')) return;
+    scores = { wins: 0, losses: 0, draws: 0 };
+    lastLoser = null;
+    saveScores();
+    updateScoreboard();
+    newGame();
+  }
+
+  // ─────────────────────────────────────
+  //  控制按鈕綁定
+  // ─────────────────────────────────────
+  document.getElementById('first-buttons').addEventListener('click', (e) => {
+    if (!e.target.dataset.first) return;
+    document.querySelectorAll('#first-buttons .chalk-btn').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    firstPlayer = e.target.dataset.first;
+    lastLoser = null; // 改設定時重置「輸家先」狀態
+    newGame();
+  });
+
+  document.getElementById('diff-buttons').addEventListener('click', (e) => {
+    if (!e.target.dataset.diff) return;
+    document.querySelectorAll('#diff-buttons .chalk-btn').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    difficulty = e.target.dataset.diff;
+    lastLoser = null;
+    newGame();
+  });
+
+  // ─── 啟動 ───
+  buildGrid();
+  drawGridLines();
+  loadScores();
+  newGame();
+</script>
+</body>
+</html>
